@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1단계 · 입자 모형으로 이해하는 화학 반응 — 물의 생성</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #1A1D23;
+    --surface:  #22262F;
+    --surface2: #2A2F3A;
+    --border:   #363B47;
+    --border2:  #454C5C;
+    --text:     #E8EAF0;
+    --muted:    #8D94A8;
+    --hint:     #5C6278;
+
+    --blue:     #4A90D9;
+    --blue-light:#1A2D45;
+    --blue-mid: #5BA3EE;
+    --blue-dark:#2D6AAF;
+
+    --red:      #E05A4A;
+    --red-light:#2E1A18;
+    --red-mid:  #D96A5A;
+    --red-dark: #FF8070;
+
+    --green:    #4DB870;
+    --green-light:#152B1E;
+    --green-mid:#3DA85E;
+
+    --amber:    #E0A040;
+    --amber-light:#2A2010;
+    --amber-mid:#C88A28;
+
+    --step-blue:#4A90D9;
+    --step-done:#4DB870;
+    --step-lock:#363B47;
+
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 16px;
+    --radius-xl: 22px;
+
+    --shadow-sm: 0 1px 6px rgba(0,0,0,.3), 0 0 0 1px rgba(255,255,255,.04);
+    --shadow-md: 0 4px 20px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.04);
+  }
+
+  html { font-size: 16px; }
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+    min-height: 100vh;
+  }
+
+  /* ---- Layout ---- */
+  .page-wrap { max-width: 800px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+
+  /* ---- Header ---- */
+  .page-header {
+    margin-bottom: 2.5rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .header-tag {
+    display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .1em;
+    text-transform: uppercase; color: var(--blue); background: var(--blue-light);
+    padding: 4px 10px; border-radius: 100px; margin-bottom: .75rem;
+  }
+  .page-title {
+    font-family: 'Noto Serif KR', serif;
+    font-size: 1.75rem; font-weight: 600; line-height: 1.35;
+    color: var(--text); margin-bottom: .5rem;
+  }
+  .page-sub {
+    font-size: .875rem; color: var(--muted);
+  }
+
+  /* ---- Step progress bar ---- */
+  .progress-bar {
+    display: flex; align-items: stretch; gap: 0;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); overflow: hidden;
+    margin-bottom: 2rem;
+    box-shadow: var(--shadow-sm);
+  }
+  .prog-step {
+    flex: 1; padding: 14px 10px; text-align: center; cursor: default;
+    border-right: 1px solid var(--border); transition: background .2s;
+    position: relative;
+  }
+  .prog-step:last-child { border-right: none; }
+  .prog-step.unlocked { cursor: pointer; }
+  .prog-step.unlocked:hover { background: var(--surface2); }
+  .prog-step.active { background: var(--blue); cursor: default; }
+  .prog-step.done { background: var(--green-light); cursor: pointer; }
+  .prog-step.done:hover { background: #1e3a28; }
+  .prog-num {
+    display: block; font-size: 10px; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin-bottom: 2px;
+    color: var(--hint);
+  }
+  .prog-step.active .prog-num { color: rgba(255,255,255,.7); }
+  .prog-step.done .prog-num { color: var(--green); }
+  .prog-label {
+    display: block; font-size: 12px; font-weight: 500; color: var(--muted); line-height: 1.3;
+  }
+  .prog-step.active .prog-label { color: #fff; }
+  .prog-step.done .prog-label { color: var(--green); }
+  .prog-step.locked .prog-label { color: var(--step-lock); }
+  .prog-step.locked .prog-num { color: var(--step-lock); }
+
+  /* ---- Panel ---- */
+  .panel { display: none; }
+  .panel.active { display: block; animation: fadein .3s ease; }
+  @keyframes fadein { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+  .panel-header {
+    margin-bottom: 1.5rem;
+  }
+  .step-badge {
+    display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; padding: 3px 9px; border-radius: 100px; margin-bottom: .6rem;
+  }
+  .step-badge.s11 { background: var(--blue-light); color: var(--blue); }
+  .step-badge.s12 { background: #FFF3E0; color: #8A5A10; }
+  .step-badge.s13 { background: var(--green-light); color: var(--green); }
+  .step-title {
+    font-family: 'Noto Serif KR', serif;
+    font-size: 1.2rem; font-weight: 600; margin-bottom: .4rem;
+  }
+  .step-desc {
+    font-size: .875rem; color: var(--muted); line-height: 1.7;
+  }
+  .notice-box {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: var(--amber-light); border: 1px solid #5A4010;
+    border-radius: var(--radius-md); padding: 10px 14px;
+    font-size: .82rem; color: var(--amber); margin-top: .75rem; line-height: 1.6;
+  }
+  .notice-box .icon { flex-shrink: 0; margin-top: 1px; }
+
+  /* ---- Cards / surfaces ---- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+  }
+
+  /* ---- 1-1 Quiz ---- */
+  .quiz-block {
+    padding: 1.25rem 1.25rem 1rem;
+    margin-bottom: 1rem;
+  }
+  .quiz-block + .quiz-block { border-top: 1px solid var(--border); }
+
+  .mol-intro { display: flex; gap: 16px; align-items: center; margin-bottom: 1rem; }
+  .mol-info .mol-name { font-size: 1rem; font-weight: 700; margin-bottom: 2px; }
+  .mol-info .mol-formula {
+    font-size: .9rem; color: var(--blue); font-weight: 500; margin-bottom: 4px;
+  }
+  .mol-info .mol-hint { font-size: .8rem; color: var(--muted); }
+
+  .quiz-q { font-size: .85rem; color: var(--muted); margin-bottom: .6rem; font-weight: 500; }
+
+  .choice-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: .75rem; }
+  .choice-item {
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface2);
+    padding: 10px 16px; cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    transition: border-color .15s, background .15s, transform .1s;
+    user-select: none;
+  }
+  .choice-item:hover { border-color: var(--blue-mid); background: var(--blue-light); transform: translateY(-1px); }
+  .choice-item.correct { border-color: var(--green-mid); background: var(--green-light); pointer-events: none; }
+  .choice-item.wrong   { border-color: var(--red-mid); background: var(--red-light); }
+  .choice-item .choice-label { font-size: .8rem; color: var(--muted); }
+
+  .feedback {
+    font-size: .83rem; padding: 8px 12px; border-radius: var(--radius-sm);
+    display: none; margin-top: 4px; line-height: 1.6;
+  }
+  .feedback.show { display: block; }
+  .feedback.ok  { background: var(--green-light); color: var(--green); border: 1px solid #2D6E40; }
+  .feedback.err { background: var(--red-light); color: var(--red); border: 1px solid #6E3028; }
+
+  .q-done-badge {
+    display: none; font-size: .75rem; font-weight: 700; color: var(--green);
+    background: var(--green-light); padding: 2px 8px; border-radius: 100px;
+    margin-left: 8px; vertical-align: middle;
+  }
+  .q-done-badge.show { display: inline-block; }
+
+  /* ---- 1-2 Reaction Builder ---- */
+  .reaction-stage {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.5rem 1.25rem;
+    margin-bottom: 1.25rem; min-height: 100px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .reaction-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    justify-content: center;
+  }
+  .reaction-arrow {
+    font-size: 2rem; color: var(--muted); padding: 0 8px; line-height: 1;
+  }
+  .plus-sign { font-size: 1.25rem; color: var(--muted); }
+
+  .atom-counter-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 1.25rem;
+  }
+  .atom-card {
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--surface); padding: 12px 14px;
+    transition: border-color .2s, background .2s;
+  }
+  .atom-card.match   { border-color: var(--green-mid); background: var(--green-light); }
+  .atom-card.mismatch{ border-color: var(--red-mid); background: var(--red-light); }
+  .atom-card .atom-name {
+    font-size: .78rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .05em; color: var(--muted); margin-bottom: 6px;
+  }
+  .atom-card.match .atom-name { color: var(--green); }
+  .atom-card.mismatch .atom-name { color: var(--red); }
+  .atom-val-row { display: flex; align-items: baseline; gap: 8px; }
+  .atom-val {
+    font-size: 1.5rem; font-weight: 700;
+  }
+  .atom-card.match .atom-val { color: var(--green); }
+  .atom-card.mismatch .atom-val { color: var(--red); }
+  .atom-sep { font-size: .85rem; color: var(--hint); }
+  .atom-sub { font-size: .75rem; color: var(--muted); margin-top: 2px; }
+  .atom-card.match .atom-sub { color: var(--green); }
+  .atom-card.mismatch .atom-sub { color: var(--red); }
+
+  .controls-section {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1rem 1.25rem; margin-bottom: 1.25rem;
+  }
+  .controls-title { font-size: .8rem; font-weight: 700; color: var(--muted); margin-bottom: .75rem; letter-spacing: .04em; text-transform: uppercase; }
+  .mol-controls-grid { display: flex; gap: 10px; flex-wrap: wrap; }
+  .mol-ctrl {
+    flex: 1; min-width: 130px;
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--surface2); padding: 10px 12px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .mol-ctrl-label { font-size: .9rem; font-weight: 700; min-width: 38px; }
+  .ctrl-btn {
+    width: 28px; height: 28px; border: 1px solid var(--border2);
+    background: var(--surface); border-radius: 50%; cursor: pointer;
+    font-size: 1.1rem; font-weight: 500; color: var(--text);
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s, border-color .15s;
+    line-height: 1; user-select: none; flex-shrink: 0;
+  }
+  .ctrl-btn:hover { background: var(--blue-light); border-color: var(--blue-mid); color: var(--blue); }
+  .ctrl-btn:active { transform: scale(.93); }
+  .ctrl-count { font-size: 1.1rem; font-weight: 700; min-width: 22px; text-align: center; }
+
+  .wrong-note {
+    display: none;
+    background: var(--amber-light); border: 1px solid #5A4010;
+    border-radius: var(--radius-md); padding: 10px 14px;
+    font-size: .82rem; color: var(--amber); margin-bottom: 1rem; line-height: 1.6;
+  }
+  .wrong-note.show { display: block; }
+
+  /* ---- 1-3 Equation ---- */
+  .link-table {
+    width: 100%; border-collapse: collapse; margin-bottom: 1.25rem;
+    background: var(--surface); border-radius: var(--radius-lg); overflow: hidden;
+    border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+  }
+  .link-table th {
+    background: var(--surface2); font-size: .78rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border);
+  }
+  .link-table td {
+    padding: 12px 14px; border-bottom: 1px solid var(--border);
+    font-size: .88rem; vertical-align: middle;
+  }
+  .link-table tr:last-child td { border-bottom: none; }
+  .link-table td.count-cell { font-size: 1.1rem; font-weight: 700; color: var(--blue); }
+  .link-table td.arrow-cell { color: var(--hint); font-size: 1rem; }
+  .link-table td.coeff-cell { font-size: 1.1rem; font-weight: 700; color: var(--green); }
+  .link-table td.formula-cell { font-size: 1rem; font-weight: 700; }
+
+  .eq-display {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1.5rem 1.25rem;
+    display: flex; align-items: center; justify-content: center;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 1.25rem; min-height: 80px;
+  }
+  .eq-term { display: flex; align-items: center; gap: 4px; }
+  .coeff-pill {
+    min-width: 36px; height: 38px; border: 1.5px solid var(--border2);
+    border-radius: var(--radius-sm); background: var(--surface);
+    font-size: 1.1rem; font-weight: 700; color: var(--text);
+    display: flex; align-items: center; justify-content: center;
+    transition: border-color .2s, background .2s, color .2s;
+  }
+  .coeff-pill.correct { border-color: var(--green-mid); background: var(--green-light); color: var(--green); }
+  .coeff-pill.wrong   { border-color: var(--red-mid); background: var(--red-light); color: var(--red); }
+  .formula-pill {
+    height: 38px; padding: 0 12px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    background: var(--surface); font-size: 1rem; font-weight: 700;
+    display: flex; align-items: center; gap: 1px;
+  }
+  .formula-pill sub { font-size: .65em; }
+  .eq-arrow { font-size: 1.6rem; color: var(--muted); padding: 0 4px; }
+  .eq-plus  { font-size: 1.2rem; color: var(--muted); }
+
+  .coeff-ctrl-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 1.25rem; }
+  .coeff-ctrl-item {
+    flex: 1; min-width: 140px;
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--surface); padding: 10px 12px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .coeff-ctrl-label { font-size: .85rem; color: var(--muted); min-width: 48px; font-weight: 500; }
+
+  /* ---- Success / Next ---- */
+  .success-box {
+    display: none;
+    background: var(--green-light); border: 1px solid #2D6E40;
+    border-radius: var(--radius-md); padding: 14px 18px;
+    font-size: .88rem; color: var(--green); margin-bottom: 1rem;
+    line-height: 1.7;
+  }
+  .success-box.show { display: block; animation: pop .3s cubic-bezier(.2,.8,.4,1.2); }
+  @keyframes pop { from { transform: scale(.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .success-box strong { font-weight: 700; }
+
+  .next-btn {
+    display: none; padding: 11px 24px;
+    background: var(--blue); color: #fff;
+    border: none; border-radius: var(--radius-md);
+    font-size: .9rem; font-weight: 700; cursor: pointer;
+    font-family: 'Noto Sans KR', sans-serif;
+    transition: background .15s, transform .1s;
+  }
+  .next-btn:hover { background: var(--blue-dark); transform: translateY(-1px); }
+  .next-btn:active { transform: scale(.97); }
+  .next-btn.show { display: inline-block; }
+
+  /* ---- Final complete ---- */
+  .complete-card {
+    background: var(--surface); border: 2px solid var(--green-mid);
+    border-radius: var(--radius-xl); padding: 2rem 1.5rem; text-align: center;
+    box-shadow: var(--shadow-md);
+  }
+  .complete-icon { font-size: 2.5rem; margin-bottom: .75rem; }
+  .complete-title {
+    font-family: 'Noto Serif KR', serif;
+    font-size: 1.3rem; font-weight: 600; margin-bottom: .75rem; color: var(--green);
+  }
+  .complete-desc { font-size: .875rem; color: var(--muted); line-height: 1.8; margin-bottom: 1.25rem; }
+  .complete-summary {
+    background: var(--surface2); border-radius: var(--radius-md);
+    padding: 1rem 1.25rem; text-align: left; margin-bottom: 1.25rem;
+    font-size: .85rem; line-height: 1.9;
+  }
+  .complete-summary li { margin-left: 1.2rem; }
+  .restart-btn {
+    padding: 10px 22px; background: var(--surface2); color: var(--muted);
+    border: 1px solid var(--border2); border-radius: var(--radius-md);
+    font-size: .875rem; font-weight: 500; cursor: pointer;
+    font-family: 'Noto Sans KR', sans-serif;
+    transition: background .15s;
+  }
+  .restart-btn:hover { background: var(--border); }
+
+  /* ---- Molecule SVG helpers ---- */
+  .mol-wrap { display: inline-flex; align-items: center; vertical-align: middle; }
+
+  /* ---- Divider ---- */
+  .divider { border: none; border-top: 1px solid var(--border); margin: 1.5rem 0; }
+
+  /* ---- Responsive ---- */
+  @media (max-width: 520px) {
+    .atom-counter-row { grid-template-columns: 1fr; }
+    .mol-ctrl { min-width: 100%; }
+    .coeff-ctrl-item { min-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="page-wrap">
+
+  <!-- Header -->
+  <div class="page-header">
+    <div class="header-tag">1단계 학습 자료 · 중학교 3학년</div>
+    <h1 class="page-title">입자 모형으로 이해하는 화학 반응<br>— 물의 생성 반응</h1>
+    <p class="page-sub">수소 기체와 산소 기체가 반응하여 물이 만들어지는 반응을 단계적으로 학습합니다.</p>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-bar" id="prog-bar">
+    <div class="prog-step active" id="ps0" onclick="tryGoStep(0)">
+      <span class="prog-num">1-1단계</span>
+      <span class="prog-label">물질 확인 &amp; 입자 모형 고르기</span>
+    </div>
+    <div class="prog-step locked" id="ps1" onclick="tryGoStep(1)">
+      <span class="prog-num">1-2단계</span>
+      <span class="prog-label">입자 모형으로 반응 완성</span>
+    </div>
+    <div class="prog-step locked" id="ps2" onclick="tryGoStep(2)">
+      <span class="prog-num">1-3단계</span>
+      <span class="prog-label">화학 반응식으로 나타내기</span>
+    </div>
+  </div>
+
+  <!-- ======================== PANEL 0: 1-1 ======================== -->
+  <div class="panel active" id="panel0">
+    <div class="panel-header">
+      <span class="step-badge s11">1-1단계</span>
+      <h2 class="step-title">물질 확인 &amp; 입자 모형 고르기</h2>
+      <p class="step-desc">
+        물의 생성 반응에 등장하는 세 가지 물질을 살펴보세요.<br>
+        각 물질의 이름과 화학식을 확인한 뒤, 알맞은 <strong>입자 모형</strong>을 골라 보세요.
+      </p>
+    </div>
+
+    <div class="card" id="quiz-card">
+      <!-- Quizzes injected here -->
+    </div>
+
+    <div style="margin-top:1rem;">
+      <button class="next-btn" id="next11" onclick="unlock(1)">1-2단계로 넘어가기 →</button>
+    </div>
+  </div>
+
+  <!-- ======================== PANEL 1: 1-2 ======================== -->
+  <div class="panel" id="panel1">
+    <div class="panel-header">
+      <span class="step-badge s12">1-2단계</span>
+      <h2 class="step-title">입자 모형으로 반응 완성하기</h2>
+      <p class="step-desc">
+        반응 전(왼쪽)과 반응 후(오른쪽)의 분자 수를 조절하여 <strong>반응 전후 원자 수가 같아지도록</strong> 맞춰 보세요.<br>
+        아래 원자 수 비교표가 실시간으로 업데이트됩니다.
+      </p>
+      <div class="notice-box">
+        <span class="icon">⚠️</span>
+        <span>
+          <strong>중요한 규칙:</strong> 반응에 참여하는 물질은 <strong>수소 분자(H₂), 산소 분자(O₂), 물 분자(H₂O)</strong>로 정해져 있어요.
+          원자 하나만 따로 추가하거나 빼는 것은 불가능합니다 — 항상 <strong>분자 단위</strong>로만 수를 조정합니다.
+        </span>
+      </div>
+    </div>
+
+    <!-- Reaction visual -->
+    <div class="reaction-stage">
+      <div class="reaction-row" id="rxn-visual"></div>
+    </div>
+
+    <!-- Atom counters -->
+    <div class="atom-counter-row">
+      <div class="atom-card" id="cnt-H">
+        <div class="atom-name">수소(H) 원자 수</div>
+        <div class="atom-val-row">
+          <span class="atom-val" id="hb">—</span>
+          <span class="atom-sep">→</span>
+          <span class="atom-val" id="ha">—</span>
+        </div>
+        <div class="atom-sub">반응 전 → 반응 후</div>
+      </div>
+      <div class="atom-card" id="cnt-O">
+        <div class="atom-name">산소(O) 원자 수</div>
+        <div class="atom-val-row">
+          <span class="atom-val" id="ob">—</span>
+          <span class="atom-sep">→</span>
+          <span class="atom-val" id="oa">—</span>
+        </div>
+        <div class="atom-sub">반응 전 → 반응 후</div>
+      </div>
+    </div>
+
+    <!-- Wrong note -->
+    <div class="wrong-note" id="wrong-note">
+      반응 전후 원자 수가 맞지 않아요. 분자 수를 조정해 보세요.<br>
+      힌트: 반응 전후 수소 원자 수와 산소 원자 수가 각각 <strong>같아야</strong> 합니다.
+    </div>
+
+    <!-- Controls -->
+    <div class="controls-section">
+      <div class="controls-title">분자 수 조절</div>
+      <div class="mol-controls-grid" id="mol-ctrls"></div>
+    </div>
+
+    <div class="success-box" id="suc12">
+      <strong>✓ 정확합니다!</strong> 반응 전후 H 원자 수와 O 원자 수가 모두 일치해요.<br>
+      이것이 바로 <strong>질량 보존 법칙</strong>입니다 — 반응 전후 원자의 종류와 수는 변하지 않아요.
+    </div>
+    <button class="next-btn" id="next12" onclick="unlock(2)">1-3단계로 넘어가기 →</button>
+  </div>
+
+  <!-- ======================== PANEL 2: 1-3 ======================== -->
+  <div class="panel" id="panel2">
+    <div class="panel-header">
+      <span class="step-badge s13">1-3단계</span>
+      <h2 class="step-title">화학 반응식으로 나타내기</h2>
+      <p class="step-desc">
+        이전 단계에서 완성한 입자 모형의 <strong>수(계수)</strong>와 <strong>모양(화학식)</strong>이 어떻게 연결되는지 확인하고,<br>
+        계수를 직접 조정하여 화학 반응식을 완성해 보세요.
+      </p>
+    </div>
+
+    <!-- Link table -->
+    <table class="link-table" id="link-table">
+      <thead>
+        <tr>
+          <th>입자 모형</th>
+          <th>분자 수</th>
+          <th></th>
+          <th>계수</th>
+          <th>화학식</th>
+          <th>의미</th>
+        </tr>
+      </thead>
+      <tbody id="link-tbody"></tbody>
+    </table>
+
+    <!-- Equation display -->
+    <div class="eq-display" id="eq-display"></div>
+
+    <!-- Coefficient controls -->
+    <div class="coeff-ctrl-row" id="coeff-ctrls"></div>
+
+    <div class="success-box" id="suc13">
+      <strong>✓ 화학 반응식 완성!</strong> <strong>2H₂ + O₂ → 2H₂O</strong><br>
+      계수(앞의 숫자)는 <strong>분자의 수</strong>를, 화학식(H₂, O₂, H₂O)은 <strong>분자의 종류와 구성 원자</strong>를 나타냅니다.<br>
+      계수 1은 관례상 생략하며, 원소 기호 옆의 작은 숫자는 <strong>한 분자 안의 원자 수</strong>입니다.
+    </div>
+
+    <div style="margin-top:1rem;" id="final-area"></div>
+  </div>
+
+  <!-- ======================== PANEL 3: Complete ======================== -->
+  <div class="panel" id="panel3">
+    <div class="complete-card">
+      <div class="complete-icon">🎉</div>
+      <h2 class="complete-title">1단계 학습 완료!</h2>
+      <p class="complete-desc">
+        수소 기체와 산소 기체가 반응하여 물이 만들어지는 반응을<br>
+        입자 모형과 화학 반응식으로 성공적으로 완성했습니다.
+      </p>
+      <div class="complete-summary">
+        <strong>핵심 정리</strong>
+        <ul>
+          <li>반응에 참여하는 물질은 <strong>분자 단위</strong>로만 조정할 수 있습니다.</li>
+          <li>반응 전후 <strong>원자의 종류와 수는 변하지 않아요</strong> (질량 보존 법칙).</li>
+          <li>화학 반응식의 <strong>계수</strong>는 분자 수, <strong>화학식</strong>은 분자 종류를 나타냅니다.</li>
+          <li>완성된 반응식: <strong>2H₂ + O₂ → 2H₂O</strong></li>
+        </ul>
+      </div>
+      <button class="restart-btn" onclick="restart()">처음부터 다시 하기</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ========================================================
+// SVG Molecule Renderers
+// ========================================================
+function svgH2(r) {
+  r = r || 16;
+  const g = r * 1.6;
+  const w = r*2 + g + r*2 + 6, h = r*2 + 6;
+  const y = r + 3;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">
+    <circle cx="${r+3}" cy="${y}" r="${r}" fill="#BFCFE8" stroke="#1A5FA8" stroke-width="1.5"/>
+    <text x="${r+3}" y="${y}" text-anchor="middle" dominant-baseline="central"
+      font-size="${Math.round(r*0.82)}" font-weight="700" fill="#0D3F72"
+      font-family="'Noto Sans KR',sans-serif">H</text>
+    <circle cx="${r+3+g}" cy="${y}" r="${r}" fill="#BFCFE8" stroke="#1A5FA8" stroke-width="1.5"/>
+    <text x="${r+3+g}" y="${y}" text-anchor="middle" dominant-baseline="central"
+      font-size="${Math.round(r*0.82)}" font-weight="700" fill="#0D3F72"
+      font-family="'Noto Sans KR',sans-serif">H</text>
+  </svg>`;
+}
+
+function svgO2(r) {
+  r = r || 16;
+  const g = r * 1.6;
+  const w = r*2 + g + r*2 + 6, h = r*2 + 6;
+  const y = r + 3;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">
+    <circle cx="${r+3}" cy="${y}" r="${r}" fill="#EAB8B0" stroke="#A83020" stroke-width="1.5"/>
+    <text x="${r+3}" y="${y}" text-anchor="middle" dominant-baseline="central"
+      font-size="${Math.round(r*0.82)}" font-weight="700" fill="#721F14"
+      font-family="'Noto Sans KR',sans-serif">O</text>
+    <circle cx="${r+3+g}" cy="${y}" r="${r}" fill="#EAB8B0" stroke="#A83020" stroke-width="1.5"/>
+    <text x="${r+3+g}" y="${y}" text-anchor="middle" dominant-baseline="central"
+      font-size="${Math.round(r*0.82)}" font-weight="700" fill="#721F14"
+      font-family="'Noto Sans KR',sans-serif">O</text>
+  </svg>`;
+}
+
+function svgH2O(r) {
+  r = r || 15;
+  const g = r * 1.35;
+  const w = Math.ceil(r*2 + g*2 + 10), h = Math.ceil(r + g * 0.8 + r + 10);
+  const cx = w/2, oy = r + 5;
+  const hly = oy + g * 0.72, hlx = cx - g * 0.85, hrx = cx + g * 0.85;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block">
+    <circle cx="${cx}" cy="${oy}" r="${r}" fill="#EAB8B0" stroke="#A83020" stroke-width="1.5"/>
+    <text x="${cx}" y="${oy}" text-anchor="middle" dominant-baseline="central"
+      font-size="${Math.round(r*0.82)}" font-weight="700" fill="#721F14"
+      font-family="'Noto Sans KR',sans-serif">O</text>
+    <circle cx="${hlx}" cy="${hly}" r="${r}" fill="#BFCFE8" stroke="#1A5FA8" stroke-width="1.5"/>
+    <text x="${hlx}" y="${hly}" text-anchor="middle" dominant-baseline="central"
+      font-size="${Math.round(r*0.82)}" font-weight="700" fill="#0D3F72"
+      font-family="'Noto Sans KR',sans-serif">H</text>
+    <circle cx="${hrx}" cy="${hly}" r="${r}" fill="#BFCFE8" stroke="#1A5FA8" stroke-width="1.5"/>
+    <text x="${hrx}" y="${hly}" text-anchor="middle" dominant-baseline="central"
+      font-size="${Math.round(r*0.82)}" font-weight="700" fill="#0D3F72"
+      font-family="'Noto Sans KR',sans-serif">H</text>
+  </svg>`;
+}
+
+// ========================================================
+// Step 1-1: Quiz
+// ========================================================
+const MOLS = [
+  {
+    name: '수소 기체', formula: 'H₂',
+    hint: '공기 중에 가장 가벼운 기체로, 연소하면 물이 생성됩니다.',
+    svgFn: () => svgH2(22),
+    // choices: [H2, O2, H2O] — correct index
+    choices: [
+      { svg: () => svgH2(14), label: '①' },
+      { svg: () => svgO2(14), label: '②' },
+      { svg: () => svgH2O(13), label: '③' },
+    ],
+    correct: 0,
+    feedback: '맞아요! 수소 분자(H₂)는 수소(H) 원자 2개가 결합한 이원자 분자입니다. 파란 원이 수소 원자를 나타냅니다.'
+  },
+  {
+    name: '산소 기체', formula: 'O₂',
+    hint: '동물의 호흡과 연소에 필수적인 기체입니다.',
+    svgFn: () => svgO2(22),
+    choices: [
+      { svg: () => svgH2O(13), label: '①' },
+      { svg: () => svgO2(14), label: '②' },
+      { svg: () => svgH2(14), label: '③' },
+    ],
+    correct: 1,
+    feedback: '맞아요! 산소 분자(O₂)는 산소(O) 원자 2개가 결합한 이원자 분자입니다. 빨간 원이 산소 원자를 나타냅니다.'
+  },
+  {
+    name: '물', formula: 'H₂O',
+    hint: '수소 원자 2개와 산소 원자 1개로 이루어진 분자입니다.',
+    svgFn: () => svgH2O(20),
+    choices: [
+      { svg: () => svgO2(14), label: '①' },
+      { svg: () => svgH2O(13), label: '②' },
+      { svg: () => svgH2(14), label: '③' },
+    ],
+    correct: 1,
+    feedback: '맞아요! 물 분자(H₂O)는 산소 원자 1개(빨강)에 수소 원자 2개(파랑)가 결합한 삼원자 분자입니다.'
+  }
+];
+
+const quizDone = [false, false, false];
+
+function buildQuiz() {
+  const card = document.getElementById('quiz-card');
+  card.innerHTML = MOLS.map((mol, qi) => `
+    <div class="quiz-block" id="qb${qi}">
+      <div class="mol-info" style="margin-bottom:1rem;">
+        <div class="mol-name" style="font-size:1rem;font-weight:700;margin-bottom:4px;">${mol.name} <span class="q-done-badge" id="qdone${qi}">✓ 완료</span></div>
+        <div class="mol-formula">${mol.formula}</div>
+        <div class="mol-hint">${mol.hint}</div>
+      </div>
+      <div class="quiz-q">이 물질의 입자 모형을 골라 보세요:</div>
+      <div class="choice-row" id="cr${qi}">
+        ${mol.choices.map((ch, ci) => `
+          <div class="choice-item" id="ci${qi}_${ci}" onclick="pick(${qi},${ci})">
+            <span class="choice-label">${ch.label}</span>
+            ${ch.svg()}
+          </div>
+        `).join('')}
+      </div>
+      <div class="feedback" id="fb${qi}"></div>
+    </div>
+  `).join('');
+}
+
+function pick(qi, ci) {
+  if (quizDone[qi]) return;
+  const mol = MOLS[qi];
+  const el = document.getElementById(`ci${qi}_${ci}`);
+  const fb = document.getElementById('fb'+qi);
+
+  if (ci === mol.correct) {
+    el.classList.add('correct');
+    fb.className = 'feedback ok show';
+    fb.textContent = mol.feedback;
+    quizDone[qi] = true;
+    document.getElementById('qdone'+qi).classList.add('show');
+    // disable all choices for this question
+    document.querySelectorAll(`#cr${qi} .choice-item`).forEach(c => {
+      c.style.pointerEvents = 'none';
+      if (!c.classList.contains('correct')) c.style.opacity = '.45';
+    });
+    if (quizDone.every(Boolean)) {
+      document.getElementById('next11').classList.add('show');
+    }
+  } else {
+    el.classList.add('wrong');
+    fb.className = 'feedback err show';
+    fb.textContent = '틀렸어요. 다시 한번 생각해 보세요.';
+    setTimeout(() => {
+      el.classList.remove('wrong');
+      fb.className = 'feedback';
+    }, 1000);
+  }
+}
+
+// ========================================================
+// Step 1-2: Reaction Builder
+// ========================================================
+let cnts = { h2: 1, o2: 1, h2o: 1 };
+
+function renderRxn() {
+  const row = document.getElementById('rxn-visual');
+  let html = '';
+
+  // Left: H2 × n
+  for (let i = 0; i < cnts.h2; i++) {
+    if (i > 0) html += `<span class="plus-sign">+</span>`;
+    html += `<span class="mol-wrap">${svgH2(13)}</span>`;
+  }
+  html += `<span class="plus-sign" style="margin:0 2px">+</span>`;
+  // Left: O2 × n
+  for (let i = 0; i < cnts.o2; i++) {
+    if (i > 0) html += `<span class="plus-sign">+</span>`;
+    html += `<span class="mol-wrap">${svgO2(13)}</span>`;
+  }
+  html += `<span class="reaction-arrow">→</span>`;
+  // Right: H2O × n
+  for (let i = 0; i < cnts.h2o; i++) {
+    if (i > 0) html += `<span class="plus-sign">+</span>`;
+    html += `<span class="mol-wrap">${svgH2O(12)}</span>`;
+  }
+
+  row.innerHTML = html;
+
+  const hBefore = cnts.h2 * 2;
+  const oBefore = cnts.o2 * 2;
+  const hAfter  = cnts.h2o * 2;
+  const oAfter  = cnts.h2o * 1;
+
+  document.getElementById('hb').textContent = hBefore;
+  document.getElementById('ha').textContent = hAfter;
+  document.getElementById('ob').textContent = oBefore;
+  document.getElementById('oa').textContent = oAfter;
+
+  const hOk = hBefore === hAfter;
+  const oOk = oBefore === oAfter;
+
+  document.getElementById('cnt-H').className = 'atom-card ' + (hOk ? 'match' : 'mismatch');
+  document.getElementById('cnt-O').className = 'atom-card ' + (oOk ? 'match' : 'mismatch');
+
+  const allOk = hOk && oOk;
+  document.getElementById('wrong-note').className = 'wrong-note' + (!allOk ? ' show' : '');
+  document.getElementById('suc12').className = 'success-box' + (allOk ? ' show' : '');
+  document.getElementById('next12').className = 'next-btn' + (allOk ? ' show' : '');
+}
+
+function buildMolCtrls() {
+  const grid = document.getElementById('mol-ctrls');
+  const items = [
+    { key: 'h2',  label: 'H₂',  min: 1, max: 8 },
+    { key: 'o2',  label: 'O₂',  min: 1, max: 6 },
+    { key: 'h2o', label: 'H₂O', min: 1, max: 8 },
+  ];
+  grid.innerHTML = items.map(it => `
+    <div class="mol-ctrl">
+      <span class="mol-ctrl-label">${it.label}</span>
+      <button class="ctrl-btn" onclick="adjMol('${it.key}',-1,${it.min})">−</button>
+      <span class="ctrl-count" id="mc-${it.key}">${cnts[it.key]}</span>
+      <button class="ctrl-btn" onclick="adjMol('${it.key}',1,${it.max})">+</button>
+    </div>
+  `).join('');
+}
+
+function adjMol(key, d, limit) {
+  const nv = cnts[key] + d;
+  if (nv < 1 || nv > limit) return;
+  cnts[key] = nv;
+  document.getElementById('mc-'+key).textContent = nv;
+  renderRxn();
+}
+
+// ========================================================
+// Step 1-3: Equation Builder
+// ========================================================
+let coeffs = { h2: 1, o2: 1, h2o: 1 };
+const CORRECT = { h2: 2, o2: 1, h2o: 2 };
+
+function buildLinkTable() {
+  const tbody = document.getElementById('link-tbody');
+  const rows = [
+    { key:'h2',  mol: () => svgH2(11),  formula: '<strong>H</strong><sub>2</sub>', meaning: '수소 분자' },
+    { key:'o2',  mol: () => svgO2(11),  formula: '<strong>O</strong><sub>2</sub>', meaning: '산소 분자' },
+    { key:'h2o', mol: () => svgH2O(10), formula: '<strong>H</strong><sub>2</sub><strong>O</strong>', meaning: '물 분자' },
+  ];
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.mol()}</td>
+      <td class="count-cell">${cnts[r.key]}개</td>
+      <td class="arrow-cell">→</td>
+      <td class="coeff-cell">${cnts[r.key] === 1 ? '(1 → 생략)' : cnts[r.key]}</td>
+      <td class="formula-cell">${r.formula}</td>
+      <td style="font-size:.82rem;color:var(--muted)">${r.meaning}</td>
+    </tr>
+  `).join('');
+}
+
+function renderEq() {
+  const eq = document.getElementById('eq-display');
+  const st = k => coeffs[k] === CORRECT[k] ? 'correct' : 'wrong';
+
+  eq.innerHTML = `
+    <div class="eq-term">
+      <div class="coeff-pill ${st('h2')}">${coeffs.h2}</div>
+      <div class="formula-pill">H<sub>2</sub></div>
+    </div>
+    <span class="eq-plus">+</span>
+    <div class="eq-term">
+      <div class="coeff-pill ${st('o2')}">${coeffs.o2}</div>
+      <div class="formula-pill">O<sub>2</sub></div>
+    </div>
+    <span class="eq-arrow">→</span>
+    <div class="eq-term">
+      <div class="coeff-pill ${st('h2o')}">${coeffs.h2o}</div>
+      <div class="formula-pill">H<sub>2</sub>O</div>
+    </div>
+  `;
+
+  const allOk = Object.keys(CORRECT).every(k => coeffs[k] === CORRECT[k]);
+  document.getElementById('suc13').className = 'success-box' + (allOk ? ' show' : '');
+  if (allOk) {
+    document.getElementById('final-area').innerHTML = `
+      <button class="next-btn show" onclick="showComplete()" style="background:var(--green);margin-right:10px">
+        학습 완료 확인하기 →
+      </button>`;
+  }
+}
+
+function buildCoeffCtrls() {
+  const row = document.getElementById('coeff-ctrls');
+  const items = [
+    { key:'h2',  label:'H₂ 앞 계수' },
+    { key:'o2',  label:'O₂ 앞 계수' },
+    { key:'h2o', label:'H₂O 앞 계수' },
+  ];
+  row.innerHTML = items.map(it => `
+    <div class="coeff-ctrl-item">
+      <span class="coeff-ctrl-label">${it.label}</span>
+      <button class="ctrl-btn" onclick="adjCoeff('${it.key}',-1)">−</button>
+      <span class="ctrl-count" id="cc-${it.key}">${coeffs[it.key]}</span>
+      <button class="ctrl-btn" onclick="adjCoeff('${it.key}',1)">+</button>
+    </div>
+  `).join('');
+}
+
+function adjCoeff(key, d) {
+  const nv = coeffs[key] + d;
+  if (nv < 1 || nv > 8) return;
+  coeffs[key] = nv;
+  document.getElementById('cc-'+key).textContent = nv;
+  renderEq();
+}
+
+// ========================================================
+// Navigation & State
+// ========================================================
+let currentStep = 0;
+let unlockedUpTo = 0;
+
+function tryGoStep(n) {
+  if (n > unlockedUpTo) return;
+  goStep(n);
+}
+
+function goStep(n) {
+  currentStep = n;
+  document.querySelectorAll('.panel').forEach((p, i) => {
+    p.className = 'panel' + (i === n ? ' active' : '');
+  });
+  document.querySelectorAll('.prog-step').forEach((ps, i) => {
+    if (i === n) ps.className = 'prog-step active';
+    else if (i < n || i <= unlockedUpTo) ps.className = 'prog-step done';
+    else ps.className = 'prog-step locked';
+  });
+
+  if (n === 1) {
+    cnts = { h2:1, o2:1, h2o:1 };
+    buildMolCtrls();
+    renderRxn();
+  }
+  if (n === 2) {
+    coeffs = { h2:1, o2:1, h2o:1 };
+    buildLinkTable();
+    buildCoeffCtrls();
+    renderEq();
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function unlock(n) {
+  unlockedUpTo = Math.max(unlockedUpTo, n);
+  goStep(n);
+}
+
+function showComplete() {
+  unlockedUpTo = 3;
+  document.querySelectorAll('.panel').forEach((p, i) => {
+    p.className = 'panel' + (i === 3 ? ' active' : '');
+  });
+  document.querySelectorAll('.prog-step').forEach(ps => {
+    ps.className = 'prog-step done';
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function restart() {
+  quizDone[0] = quizDone[1] = quizDone[2] = false;
+  unlockedUpTo = 0;
+  currentStep = 0;
+  buildQuiz();
+  document.getElementById('next11').classList.remove('show');
+  goStep(0);
+  document.querySelectorAll('.prog-step').forEach((ps, i) => {
+    ps.className = 'prog-step' + (i === 0 ? ' active' : ' locked');
+  });
+}
+
+// ========================================================
+// Init
+// ========================================================
+buildQuiz();
+</script>
+</body>
+</html>
